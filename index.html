@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Sevinch uchun yurak</title>
+<meta name="claude:search" content="A New Year greeting page in Uzbek: a rotating 3D heart built from thousands of warm phrases for Sevinch, on a deep raspberry background with falling snow. The words fly in, the camera dives through them, and a New Year wish appears at the end. Drag to turn, scroll or pinch to zoom, replay with a button. Also: word heart, New Year card, 3D text heart.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@1,500;1,600&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{color-scheme:dark;background:#2a0212 radial-gradient(circle at 50% 44%,#b00a48 0,#7d0633 38%,#3d031b 72%,#1c010c 100%) fixed;color:#fff1ea;font:italic 500 17px/1.35 Lora,Georgia,serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#cap{position:fixed;left:0;right:0;bottom:92px;margin:0 auto;padding:0 20px;max-width:760px;min-height:2.4em;display:grid;place-items:end center;text-align:center;font-weight:600;font-size:clamp(23px,4.4vw,38px);line-height:1.2;text-wrap:balance;text-shadow:0 2px 18px #3d031b,0 0 4px #3d031b;pointer-events:none;transition:opacity .5s}
+#veil{position:fixed;inset:auto 0 0;height:270px;background:linear-gradient(#2a021200,#2a0212d9 55%,#2a0212);pointer-events:none}
+#again{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);min-height:44px;padding:0 24px;border:1px solid #ffb9c4;border-radius:22px;background:#5c0427;color:#fff1ea;font:inherit;cursor:pointer;white-space:nowrap}
+#again:hover{background:#8a0a3e}
+#again:focus-visible{outline:3px solid #fff1ea;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){#cap{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Sevinch uchun so‘zlardan yasalgan aylanuvchi yurak"></canvas>
+<div id="veil"></div>
+<h1 id="cap" aria-live="polite">Sevinch, yangi yilingiz bilan!</h1>
+<button id="again" type="button">Boshidan ko‘rish</button>
+<script>
+{
+// Words that fill the heart.
+const MINE=['Sevinch','Sizni uchratganimdan xursandman','Yaxshi ko‘raman','Uyquchi','Kulishiz judayam yoqadi','Ko‘zlariz chiroyli','Siz samimiy qizsiz','Sevinch, yangi yilingiz bilan','Injiq','Asab'];
+// Large lines under the heart, then the last one, shown once when the heart is complete.
+const LINES=['Sizni uchratganimdan xursandman','Kulishiz judayam yoqadi','Ko‘zlariz chiroyli','Siz samimiy qizsiz','Yaxshi ko‘raman'];
+const FINAL='Sevinch, yangi yilingiz bilan!';
+const STEP=4.2, END=STEP*LINES.length+1;
+
+const cv=document.getElementById('c'),cap=document.getElementById('cap');
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false});
+const words=MINE,N=2500,STARS=260;
+
+const atlas=()=>{ // every phrase drawn once, white, in a 2 x 16 grid
+  const a=document.createElement('canvas');a.width=a.height=2048;
+  const x=a.getContext('2d');x.fillStyle='#fff';x.textBaseline='middle';
+  const cells=words.map((w,i)=>{
+    const cx=(i%2)*1024,cy=(i>>1)*128;
+    x.font='italic 600 84px Lora,Georgia,"Noto Sans",serif';
+    const tw=Math.min(x.measureText(w).width,970);
+    x.fillText(w,cx+24,cy+64,970);
+    return {u:cx/2048,v:cy/2048,w:(tw+48)/2048,h:128/2048,r:(tw+48)/128};
+  });
+  x.beginPath();x.arc(1984,1984,40,0,7);x.fill();
+  cells.push({u:1936/2048,v:1936/2048,w:96/2048,h:96/2048,r:1});
+  return {a,cells};
+};
+
+const inside=(x,y,z)=>{const q=x*x+2.25*z*z+y*y-1;return q*q*q-x*x*y*y*y-.1125*z*z*y*y*y};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const P=[];
+while(P.length<N){
+  const x=rnd(-1.2,1.2),y=rnd(-1.05,1.3),z=rnd(-.75,.75);
+  if(inside(x,y,z)>0)continue;
+  if(inside(x*1.18,y*1.18,z*1.18)<0&&Math.random()>.22)continue; // mostly near the surface
+  const k=Math.random()*MINE.length|0;
+  const c=[[1,.93,.88],[1,.62,.66],[1,.36,.44],[.96,.1,.2],[.86,.03,.15]][Math.min(4,Math.random()*5.4|0)];
+  const t=rnd(0,6.28),r=rnd(3,6);
+  P.push({x,y:y+.38*Math.abs(x)-.27,z,k,c,s:rnd(.022,.04),d:Math.pow(Math.random(),.8)*(END-4.5),fx:Math.cos(t)*r,fy:Math.sin(t)*r,fz:rnd(-3,3)});
+}
+for(let i=0;i<STARS;i++)P.push({x:rnd(-5,5),y:rnd(-4,4),z:rnd(-4,1),k:words.length,c:[1,.8,.84],s:rnd(.007,.02),star:1,v:rnd(.12,.3)});
+
+const start=()=>{
+  const {a,cells}=atlas(),pr=gl.createProgram();
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);gl.attachShader(pr,o)};
+  sh(gl.VERTEX_SHADER,'attribute vec4 p;attribute vec2 t;attribute vec4 c;varying vec2 v;varying vec4 k;void main(){gl_Position=p;v=t;k=c;}');
+  sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D s;varying vec2 v;varying vec4 k;void main(){float a=texture2D(s,v).a*k.a;gl_FragColor=vec4(k.rgb*a,a);}');
+  gl.linkProgram(pr);gl.useProgram(pr);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,a);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  const F=10,data=new Float32Array(P.length*4*F),idx=new Uint16Array(P.length*6);
+  for(let i=0;i<P.length;i++)idx.set([0,1,2,2,1,3].map(j=>i*4+j),i*6);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  [['p',4,0],['t',2,16],['c',4,24]].forEach(([n,s,o])=>{const l=gl.getAttribLocation(pr,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,s,gl.FLOAT,false,F*4,o)});
+
+  let T=still?END+9:0,last=0,yaw=0,pitch=0,vy=0,zoom=4,shown=-1,pinch=0;
+  const fingers=new Map();
+  const say=n=>{
+    if(n===shown)return;shown=n;
+    const s=n<LINES.length?LINES[n]:FINAL;
+    if(still){cap.textContent=s;return}
+    cap.style.opacity=0;setTimeout(()=>{if(shown===n){cap.textContent=s;cap.style.opacity=1}},n?450:0);
+  };
+  const limit=z=>Math.max(.5,Math.min(7,z));
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY]);pinch=0});
+  cv.addEventListener('pointermove',e=>{
+    const f=fingers.get(e.pointerId);if(!f)return;
+    const dx=e.clientX-f[0],dy=e.clientY-f[1];f[0]=e.clientX;f[1]=e.clientY;
+    if(fingers.size===1){yaw+=dx*.007;vy=dx*.007;pitch=Math.max(-1,Math.min(1,pitch+dy*.006))}
+    else{const [m,n]=[...fingers.values()],d=Math.hypot(m[0]-n[0],m[1]-n[1]);if(pinch&&d)zoom=limit(zoom*pinch/d);pinch=d}
+  });
+  const up=e=>{fingers.delete(e.pointerId);pinch=0};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{e.preventDefault();zoom=limit(zoom*Math.exp(e.deltaY*.0012))},{passive:false});
+  document.getElementById('again').addEventListener('click',()=>{T=still?END+9:0;yaw=pitch=vy=0;zoom=4;shown=-1});
+
+  const ease=x=>x<=0?0:x>=1?1:1-Math.pow(1-x,3);
+  const order=P.map((p,i)=>({p,z:0,x:0,y:0}));
+  const frame=now=>{
+    const dt=Math.min(.05,(now-last)/1000||0);last=now;T+=dt;
+    const dpr=Math.min(devicePixelRatio||1,2),W=Math.round(cv.clientWidth*dpr),H=Math.round(cv.clientHeight*dpr);
+    if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+    gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    say(T<END?Math.min(LINES.length-1,T/STEP|0):LINES.length);
+    if(!fingers.size&&!still){vy*=.95;yaw+=vy;}
+    // the camera dives through the words during the last line, then pulls back for the ending
+    const q=(T-(END-5))/5,dive=q>0&&q<1?Math.pow(Math.sin(q*Math.PI),2):0;
+    const D=zoom-(zoom-1.05)*dive*(zoom>1.05?1:0);
+    const b=still?0:(T*1.15)%1,beat=1+(T>END?.045:.02)*(Math.exp(-Math.pow((b-.12)/.06,2))+.6*Math.exp(-Math.pow((b-.34)/.07,2)));
+    const Y=yaw+(still?0:Math.sin(T*.5)*.6),cy=Math.cos(Y),sy=Math.sin(Y),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const asp=W/H,f=Math.min(2.35,2.75*asp),lift=.17;
+    for(const o of order){
+      const p=o.p;let x=p.x,y=p.y,z=p.z;
+      if(p.star&&!still){y=((y+4-now/1000*p.v)%8+8)%8-4;x+=Math.sin(now/1500+p.x*9)*.06}
+      if(!p.star){
+        const e=1-ease((T-p.d)/2.6);
+        x=x*beat+p.fx*e;y=y*beat+p.fy*e;z=z*beat+p.fz*e;
+        const x1=x*cy+z*sy,z1=z*cy-x*sy;x=x1;z=z1;
+        const y1=y*cp-z*sp;z=y*sp+z*cp;y=y1;
+      }
+      o.x=x;o.y=y;o.z=D-z;
+    }
+    order.sort((m,n)=>n.z-m.z);
+    let i=0;
+    for(const o of order){
+      const p=o.p,z=o.z,g=cells[p.k];
+      const near=Math.max(0,Math.min(1,(z-.12)/.35));
+      const depth=p.star?1:Math.max(.3,Math.min(1,.72+(D-z)*.42));
+      const al=near*(p.star?.55:depth),w=z>.1?1:0;
+      const hh=p.s*f/Math.max(z,.1),hw=hh*g.r/asp,X=o.x*f/asp/Math.max(z,.1),Yy=o.y*f/Math.max(z,.1)+lift*(1-dive);
+      for(let j=0;j<4;j++){
+        const r=j&1,d=j>>1;
+        data[i++]=w?X+(r?hw:-hw):9;data[i++]=w?Yy+(d?-hh:hh):9;data[i++]=0;data[i++]=1;
+        data[i++]=g.u+r*g.w;data[i++]=g.v+d*g.h;
+        data[i++]=.6+(p.c[0]-.6)*depth;data[i++]=.03+(p.c[1]-.03)*depth;data[i++]=.2+(p.c[2]-.2)*depth;data[i++]=al;
+      }
+    }
+    gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+    gl.drawElements(gl.TRIANGLES,idx.length,gl.UNSIGNED_SHORT,0);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+};
+if(gl){
+  // wait for the lettering, but never longer than 2.5 seconds
+  Promise.race([document.fonts.load('italic 600 84px Lora',words.join('')).catch(()=>0),new Promise(r=>setTimeout(r,2500))]).then(start);
+}
+}
+</script>
+</body>
+</html>
