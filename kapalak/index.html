@@ -67,7 +67,7 @@
 <body>
 <p class="line" id="opening"></p>
 <div id="award"><p id="line1"></p><p id="name"></p></div>
-<audio id="music" preload="auto" loop></audio>
+<audio id="music" src="music.mp3" preload="auto"></audio>
 <div id="start"><h1></h1><button type="button" disabled>Ochish</button></div>
 <script src="portrait.js"></script>
 <button id="replay" type="button" aria-label="Boshidan ko‘rish" title="Boshidan ko‘rish">
@@ -126,16 +126,16 @@ const col = h => new THREE.Color(h);
 
 /* ---------- timeline (seconds) ---------- */
 // qo'shiqning kuchli zarblari
-const BEATS = [14.98, 18.46, 21.94, 25.42, 28.90, 32.36], BAR = 3.48;
+const BEATS = [15.60, 18.72, 21.83, 24.94, 28.05, 31.16], BAR = 3.117;
 const T = {
   bloom: [1.5, 7.2], cam: [6.4, 11.3],
   stems: [6.8, 9.0], leaves: [7.6, 10.6], wrap: [7.2, 10.4],
   ribbon: [9.5, 11.4], tag: [10.5, 11.8],
   opening: [8.4, 12.8],
-  roses: [11.1, 11.7, 12.3, 12.9, 13.5, 14.1], roseDur: 3.1,
+  roses: [10.91, 11.70, 12.49, 13.26, 14.02, 14.81], roseDur: 3.1,
   glow: [15.6, 17.4],
-  fly: 18.46, shrink: [21.9, 25.6],
-  award: 26.6, name: 28.9, done: 32.5,
+  fly: 18.72, shrink: [21.83, 25.5],
+  award: 25.8, name: 28.05, done: 32.5,
 };
 
 /* ---------- quality ---------- */
@@ -930,7 +930,7 @@ async function start() {
   const play = () => { clock = REDUCED ? T.done : 0; running = true; music.currentTime = 0; music.volume = 1; music.play().catch(() => {}); };
   replay.onclick = play;
   if (frozen) startEl.remove(); else { openBtn.disabled = false; openBtn.onclick = () => { play(); startEl.classList.add("off"); }; }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) music.pause(); else if (running) music.play().catch(() => {}); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) music.pause(); else if (running && !music.ended) music.play().catch(() => {}); });
   window.__bouquet = { draw, parts: { swarm, rest, petals, bigs, roses, post }, set(r2, n) { ratio = r2; post.setSamples(n); resize(); }, get time() { return clock; }, get quality() { return { probe: +probe.toFixed(1), density: Q, ratio, samples: post.sceneRT.samples }; }, letters: heroGeo.instanceCount + sideGeo.instanceCount * 6 + rest.geometry.instanceCount + petals.geometry.instanceCount + bigs.length * bigs[0].userData.letters, butterflies: swarm.userData.count + bigs.length };
   if (frozen) return;
   requestAnimationFrame(function tick(now) {
